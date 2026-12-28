@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>道の駅・SA・モールマップ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<style>
+:root{
+  --bg:#fff; --ink:#222; --sub:#4a4a4a; --line:#d5d5d5; --soft:#f3f5f3;
+  --main:#2c6a4a; --main-soft:#e4efe8;      /* 道の駅 */
+  --acc:#2d4f8e; --acc-soft:#e3e9f4;        /* 高速（SA・PA） */
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Helvetica Neue","Segoe UI","Hiragino Sans","Yu Gothic",Meiryo,sans-serif;
+  font-size:16px;line-height:1.6;color:var(--ink);background:var(--bg);
+  display:flex;flex-direction:column;overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+
+/* 上の帯 */
+header{padding:8px 12px 10px;border-bottom:1px solid var(--line);background:var(--bg);z-index:1000}
+.top{display:flex;align-items:center;gap:8px}
+h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+#q{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #888;border-radius:6px;font-size:16px;background:#fff}
+.chips{display:flex;gap:5px;margin-top:8px}
+.chip{white-space:nowrap;justify-content:center;flex:1 1 auto;min-height:44px;padding:0 6px;border:1px solid #888;border-radius:6px;background:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;gap:4px}
+.chip .mk{width:28px;height:24px;flex:none;font-size:14px;border:none;box-shadow:none}
+.chip[aria-pressed="false"]{color:#555;font-weight:400;border-style:dashed}
+.chip[aria-pressed="false"] .mk{background:#999}
+.chip.plain[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#count{font-size:14px;color:var(--sub);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 地図 */
+#map{flex:1;min-height:0;z-index:1}
+.mk{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;
+  border-radius:4px;background:var(--main);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.45);line-height:1}
+.mk.s,.mk.p{background:var(--acc)}
+.mk.p{border-radius:50%}
+.mk.k{background:var(--ink);border-radius:4px 4px 12px 12px}
+.mk.done{outline:3px solid var(--ink);outline-offset:1px}
+.cl{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#fff;color:var(--ink);
+  border:3px solid var(--ink);font-weight:700;font-size:14px}
+.me{width:18px;height:18px;border-radius:50%;background:#c2410c;border:3px solid #fff;box-shadow:0 0 0 2px #c2410c}
+.fab{position:absolute;right:12px;z-index:900;display:flex;flex-direction:column;gap:8px;bottom:24px}
+.fab button{min-height:48px;padding:0 14px;border-radius:24px;border:1px solid #666;background:#fff;font-weight:700;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px}
+.leaflet-container .leaflet-control-attribution{font-size:14px}
+.wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* 下から出る板 */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:950;background:#fff;border-top:2px solid var(--ink);
+  max-height:72%;overflow-y:auto;padding:14px 16px 28px;display:none;-webkit-overflow-scrolling:touch}
+.sheet.on{display:block}
+.sheet.full{max-height:100%;height:100%;border-top:none}
+.close{float:right;min-width:44px;min-height:44px;margin:-6px -8px 0 8px;border:1px solid #888;border-radius:6px;background:#fff;font-size:15px;padding:0 10px}
+.kind{display:inline-block;font-size:14px;font-weight:700;color:#fff;background:var(--main);padding:1px 8px;border-radius:4px}
+.kind.s,.kind.p{background:var(--acc)}
+.kind.k{background:var(--ink)}
+.sheet.kk h3{color:var(--ink)}
+h2{font-size:22px;line-height:1.35;margin:6px 0 2px;font-weight:700}
+.where{font-size:15px;color:var(--sub);margin:0 0 12px}
+.time{background:var(--soft);border-radius:6px;padding:12px 14px;margin:0 0 12px}
+.time .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.time b{font-size:22px}
+.time small,.note{font-size:14px;color:var(--sub)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.btn{flex:1 1 140px;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:6px;
+  border:1px solid var(--ink);background:#fff;font-weight:700;font-size:15px;text-decoration:none;color:var(--ink);padding:4px 10px}
+.btn.pri{background:var(--ink);color:#fff}
+.btn[aria-pressed="true"]{background:var(--main);border-color:var(--main);color:#fff}
+h3{font-size:16px;margin:18px 0 6px;font-weight:700;color:var(--main);border-bottom:1px solid var(--line);padding-bottom:2px}
+.sheet.sp h3{color:var(--acc)}
+.nums{display:flex;flex-wrap:wrap;gap:6px 20px;margin:0}
+.nums div{font-size:15px}
+.nums b{font-size:22px;margin:0 2px}
+.fac{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.fac li{font-size:14px;border:1px solid #999;border-radius:4px;padding:2px 8px}
+p{margin:0 0 6px}
+ul.txt{margin:0;padding-left:1.2em}
+ul.txt li{margin-bottom:4px}
+.src{font-size:14px;color:var(--sub)}
+.un{font-size:15px;color:var(--sub)}
+a{color:#1d4f91}
+
+/* 一覧 */
+.item{display:block;width:100%;text-align:left;background:#fff;border:none;border-bottom:1px solid var(--line);padding:12px 0;min-height:56px}
+.item .nm{font-weight:700;font-size:16px}
+.item .sb{font-size:14px;color:var(--sub)}
+.opt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+footer{font-size:14px;color:var(--sub);line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>道の駅・SA・モール</h1>
+    <input id="q" type="search" placeholder="駅名・市町村でさがす" autocomplete="off" aria-label="駅名・市町村でさがす">
+  </div>
+  <div class="chips">
+    <button class="chip" data-t="m" aria-pressed="true"><span class="mk m">駅</span>道の駅</button>
+    <button class="chip" data-t="s" aria-pressed="true" aria-label="サービスエリア"><span class="mk s">SA</span></button>
+    <button class="chip" data-t="p" aria-pressed="false" aria-label="パーキングエリア"><span class="mk p">PA</span></button>
+    <button class="chip" data-t="k" aria-pressed="true"><span class="mk k">大</span>モール</button>
+    <button class="chip plain" id="more" aria-pressed="false">しぼる</button>
+  </div>
+  <div id="count"></div>
+</header>
+
+<div class="wrap">
+  <div id="map"></div>
+  <div class="fab">
+    <button id="near">近い順</button>
+    <button id="loc">現在地</button>
+  </div>
+  <div class="sheet" id="detail"></div>
+  <div class="sheet full" id="panel"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="data.js?v=4"></script>
+<script>
+const FAC=["ATM","ベビーベッド","レストラン","軽食・喫茶","宿泊","温泉","キャンプ場","公園","展望台","美術館・博物館","ガソリンスタンド","EV充電","無線LAN","シャワー","体験施設","観光案内","身障者トイレ","ショップ"];
+const PICK=[5,2,11,4,6,8,14,1];           // しぼる で選べる施設
+const KIND={m:"道の駅",s:"サービスエリア",p:"パーキングエリア",k:"商業施設"}, MARK={m:"駅",s:"SA",p:"PA"};
+const SZ={L:"大",M:"中",S:"小"}, mark=d=>d.t=="k"?(SZ[d.sz]||"店"):MARK[d.t];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let show={m:true,s:true,p:false,k:true}, need=new Set(), onlyRich=false, onlyDone=false, size=new Set();
+let done=new Set(store.get("mm_done",[])), me=null, meMark=null, cur=null;
+
+const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([35.6,139.3],8);
+L.control.zoom({position:"topleft"}).addTo(map);
+L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",{maxZoom:18,minZoom:5,
+  attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html">国土地理院</a>・Wikipedia・© OpenStreetMap'}).addTo(map);
+const cluster=L.markerClusterGroup({maxClusterRadius:46,showCoverageOnHover:false,disableClusteringAtZoom:11,
+  iconCreateFunction:c=>{const n=c.getChildCount(),s=n<100?44:52;return L.divIcon({html:n,className:"cl",iconSize:[s,s]})}});
+map.addLayer(cluster);
+
+const icon=d=>L.divIcon({html:mark(d),className:"mk "+d.t+(done.has(d.id)?" done":""),iconSize:[44,44]});
+DATA.forEach(d=>{d.mk=L.marker([d.la,d.lo],{icon:icon(d),title:d.n,alt:KIND[d.t]+" "+d.n}).on("click",()=>open(d))});
+
+function pass(d){
+  if(!show[d.t])return false;
+  if(onlyDone&&!done.has(d.id))return false;
+  if(onlyRich&&!d.k)return false;
+  if(d.t=="k"&&size.size&&!size.has(d.sz||"U"))return false;
+  for(const i of need){if(!(d.f&&d.f.includes(i)))return false}
+  return true;
+}
+function redraw(){
+  const list=DATA.filter(pass);
+  cluster.clearLayers(); cluster.addLayers(list.map(d=>d.mk));
+  const c={m:0,s:0,p:0,k:0}; list.forEach(d=>c[d.t]++);
+  const parts=[]; if(show.m)parts.push("道の駅 "+c.m); if(show.s)parts.push("SA "+c.s); if(show.p)parts.push("PA "+c.p); if(show.k)parts.push("モール "+c.k);
+  $("#count").textContent=(parts.join("・")||"表示なし")+(done.size?"・行った "+done.size:"");
+}
+document.querySelectorAll(".chip[data-t]").forEach(b=>b.onclick=()=>{
+  const t=b.dataset.t; show[t]=!show[t]; b.setAttribute("aria-pressed",show[t]); redraw();
+});
+
+/* 距離と時間の目安 */
+function dist(a,b,c,e){const R=6371,r=Math.PI/180,x=(c-a)*r,y=(e-b)*r,
+  h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+const origin=()=>me||map.getCenter();
+function est(d){
+  const o=origin(), st=dist(o.lat,o.lng,d.la,d.lo), road=st*1.3;
+  const ippan=road/(road<30?28:35)*60;
+  const kosoku=road<15?null:20+(road-10)/80*60;
+  return {st,road,ippan,kosoku};
+}
+const hm=m=>{m=Math.max(1,Math.round(m/5)*5);if(m<10)return "10分以内";const h=Math.floor(m/60),r=m%60;return h?`${h}時間${r?r+"分":""}`:`${r}分`};
+const km=k=>k<10?k.toFixed(1):Math.round(k);
+
+function open(d){
+  cur=d; const e=est(d), el=$("#detail"), sp=d.t=="s"||d.t=="p", mall=d.t=="k";
+  let h=`<button class="close" onclick="shut()">閉じる</button>
+  <span class="kind ${d.t}">${mall?esc(d.kd||KIND.k):KIND[d.t]}</span>
+  <h2>${esc(d.n)}</h2>
+  <p class="where">${esc([d.pf,d.c].filter(Boolean).join(" "))}${d.r?"　"+esc(d.r):""}</p>
+  <div class="time">`;
+  if(!me){ h+=`<p>現在地が分かると、ここに距離と時間の目安が出ます。</p><div class="btns" style="margin:0"><button class="btn" onclick="locate()">現在地を使う</button></div></div>`; }
+  else{
+  h+=`<div class="row"><span>現在地から　道のり 約<b>${km(e.road)}</b>km</span></div>`;
+  if(sp){ h+=`<div class="row"><span>高速道路で</span><span>約 <b>${hm(e.kosoku??e.ippan)}</b></span></div>`; }
+  else{
+    h+=`<div class="row"><span>一般道だけで</span><span>約 <b>${hm(e.ippan)}</b></span></div>`;
+    h+=e.kosoku?`<div class="row"><span>高速道路を使うと</span><span>約 <b>${hm(e.kosoku)}</b></span></div>`
+               :`<div class="row"><span>高速道路を使うと</span><span>近いので一般道と同じ</span></div>`;
+  }
+  h+=`<small>直線距離から計算した目安です。渋滞・山道・高速の入口までの遠さは入っていません。正確な時間は下の「Googleマップで経路」で。</small></div>`;
+  }
+  h+=`
+  <div class="btns">
+    <a class="btn pri" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.la},${d.lo}&travelmode=driving">Googleマップで経路</a>
+    <button class="btn" id="doneBtn" aria-pressed="${done.has(d.id)}" onclick="toggleDone()">${done.has(d.id)?"行った ✓":"行ったらここを押す"}</button>
+  </div>`;
+
+  if(mall){
+    h+=`<h3>規模</h3>`;
+    if(d.sz){h+=`<div class="nums"><div><b>${SZ[d.sz]}</b>${d.sze?"（"+d.sze+"）":""}</div>${d.szn?`<div>店舗面積 約<b>${d.szn.toLocaleString()}</b>㎡</div>`:""}${d.shops?`<div>店舗数 約<b>${d.shops}</b></div>`:""}</div>`;}
+    else h+=`<p class="un">不明（記事に面積・店舗数がない）</p>`;
+    h+=`<p class="src">大＝店舗面積4万㎡以上／中＝1万〜4万㎡／小＝1万㎡未満。面積が分からない所は店舗数（150以上＝大、50以上＝中）か延べ床面積から推定。出典：Wikipedia</p>`;
+    if(d.core)h+=`<p>中心の店：${esc(d.core)}</p>`;
+  }
+  h+=`<h3>駐車場</h3>`;
+  if(d.pk){const p=d.pk, x=[];
+    if(p.s!=null)x.push(`<div>${mall?"":sp?"小型":"普通車"}<b>${p.s.toLocaleString()}</b>台</div>`);
+    if(p.l!=null)x.push(`<div>大型<b>${p.l}</b>台</div>`);
+    if(p.h!=null)x.push(`<div>身障者用<b>${p.h}</b>台</div>`);
+    h+=`<div class="nums">${x.join("")}</div><p class="src">${p.note?esc(p.note)+"　":""}出典：${p.src=="o"?"OpenStreetMap":"Wikipedia"}</p>`;
+  }else h+=`<p class="un">台数は未調査（公式ページで確認）</p>`;
+
+  h+=`<h3>${mall?"敷地の広さ":"広さ"}</h3>`;
+  if(d.ar){const a=d.ar; h+=`<div class="nums"><div>約<b>${a>=10000?(a/10000).toFixed(1):Math.round(a/100)*100}</b>${a>=10000?"ヘクタール":"㎡"}</div><div>テニスコート約<b>${Math.max(1,Math.round(a/261))}</b>面分</div></div>
+    <p class="src">${d.arw?"出典：Wikipediaに書かれた敷地面積":"地図（OpenStreetMap）に描かれた敷地の図形から計算した目安。公式の面積ではありません"}</p>`;}
+  else h+=`<p class="un">${mall?"不明（記事に敷地面積がない）":"未調査（地図に敷地の図形がない）"}</p>`;
+
+  if(d.k){
+    if(d.k.meisan&&d.k.meisan.length)h+=`<h3>名産・主な販売品</h3><ul class="txt">${d.k.meisan.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    if(d.k.machi)h+=`<h3>この街のプチ情報</h3><p>${esc(d.k.machi)}</p>`;
+    if(d.k.mame)h+=`<h3>豆知識</h3><p>${esc(d.k.mame)}</p>`;
+    h+=`<p class="src">${esc(d.k.src||"")}</p>`;
+  }
+  if(d.d||(d.ms&&d.ms.length)||d.y){
+    h+=`<h3>${d.k?"Wikipediaの記述":mall?"どんな所？":"どんな所？・名産の手がかり"}</h3>`;
+    if(d.d)h+=`<p>${esc(d.d)}</p>`;
+    if(d.ms&&d.ms.length)h+=`<ul class="txt">${d.ms.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+    if(d.y)h+=`<p>${esc(d.y)}</p>`;
+    if(d.h)h+=`<p>開いている時間：${esc(d.h)}</p>`;
+    h+=`<p class="src">出典：Wikipedia「${esc(d.w)}」（CC BY-SA 4.0）の記述を短くしたもの。変わっていることがあります</p>`;
+  }
+  if(!mall&&!d.k&&!d.d&&!(d.ms&&d.ms.length))h+=`<h3>名産・豆知識</h3><p class="un">未調査</p>`;
+
+  if(d.f){h+=`<h3>施設</h3><ul class="fac">${d.f.map(i=>`<li>${FAC[i]}</li>`).join("")}</ul><p class="src">国土数値情報（2019年1月時点）</p>`;}
+
+  const links=[];
+  if(d.u)links.push(`<a class="btn" target="_blank" rel="noopener" href="${esc(d.u)}">${mall?"公式サイト":"公式の案内ページ"}</a>`);
+  if(d.w)links.push(`<a class="btn" target="_blank" rel="noopener" href="https://ja.wikipedia.org/wiki/${encodeURIComponent(d.w)}">Wikipedia</a>`);
+  if(links.length)h+=`<h3>くわしく見る</h3><div class="btns">${links.join("")}</div>`;
+  el.className="sheet on"+(sp?" sp":mall?" kk":""); el.innerHTML=h; el.scrollTop=0; $("#panel").classList.remove("on");
+}
+function shut(){ $("#detail").classList.remove("on"); cur=null }
+function toggleDone(){
+  const d=cur; if(!d)return;
+  done.has(d.id)?done.delete(d.id):done.add(d.id); store.set("mm_done",[...done]);
+  d.mk.setIcon(icon(d)); open(d); redraw();
+}
+function go(id){const d=DATA.find(x=>x.id==id); if(!d)return; $("#panel").classList.remove("on");
+  if(!show[d.t]){show[d.t]=true;document.querySelector(`.chip[data-t=${d.t}]`).setAttribute("aria-pressed",true);redraw()}
+  map.setView([d.la,d.lo],Math.max(map.getZoom(),13)); open(d)}
+
+/* 一覧（近い順・検索） */
+function items(list){return list.map(d=>{const e=est(d);return `<button class="item" onclick="go('${d.id}')">
+  <span class="kind ${d.t}">${mark(d)}</span> <span class="nm">${esc(d.n)}</span>${done.has(d.id)?" ✓":""}<br>
+  <span class="sb">${esc([d.pf,d.c].filter(Boolean).join(" "))}　約${km(e.road)}km・${(d.t=="m"||d.t=="k")?"一般道 "+hm(e.ippan)+(e.kosoku?"／高速 "+hm(e.kosoku):""):"高速 "+hm(e.kosoku??e.ippan)}</span></button>`}).join("")}
+function panel(title,body){const p=$("#panel");p.innerHTML=`<button class="close" onclick="document.querySelector('#panel').classList.remove('on')">閉じる</button><h2>${title}</h2>${body}`;p.classList.add("on");p.scrollTop=0;shut()}
+$("#near").onclick=()=>{
+  const list=DATA.filter(pass).map(d=>[est(d).st,d]).sort((a,b)=>a[0]-b[0]).slice(0,40).map(x=>x[1]);
+  panel("近い順（40件）",`<p class="note">${me?"現在地":"地図の中心"}から近い順。時間は直線距離からの目安です。</p>${items(list)||'<p class="un">表示中のものがありません</p>'}`);
+};
+let qt; $("#q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{
+  const q=e.target.value.trim(); if(!q){$("#panel").classList.remove("on");return}
+  const list=DATA.filter(d=>(d.n+" "+d.pf+" "+(d.c||"")+" "+(d.r||"")).includes(q)).slice(0,60);
+  panel(`「${esc(q)}」`,`<p class="note">${list.length}件${list.length==60?"（多いので60件まで）":""}</p>${items(list)||'<p class="un">見つかりません。ひらがな・漢字を変えてみてください</p>'}`);
+},250)};
+
+/* しぼる */
+$("#more").onclick=()=>{
+  const b=(on,label,js)=>`<button class="chip plain" aria-pressed="${on}" onclick="${js}">${label}</button>`;
+  panel("しぼる",`<h3>施設がある道の駅だけ</h3><div class="opt">${PICK.map(i=>b(need.has(i),FAC[i],`tg(${i})`)).join("")}</div>
+  <p class="note">施設の有無は2019年1月時点の国のデータです。SA・PA・モールと新しい道の駅は、施設を選ぶと出なくなります。</p>
+  <h3>モールの規模</h3><div class="opt">${[["L","大"],["M","中"],["S","小"],["U","不明"]].map(x=>b(size.has(x[0]),x[1],`ts('${x[0]}')`)).join("")}</div>
+  <p class="note">選ばなければ全部出ます。大＝店舗面積4万㎡以上、中＝1万〜4万㎡、小＝1万㎡未満。</p>
+  <h3>そのほか</h3><div class="opt">${b(onlyRich,"名産・豆知識を調べた駅だけ","tr()")}${b(onlyDone,"行った駅だけ","td()")}</div>
+  <div class="btns"><button class="btn pri" onclick="document.querySelector('#panel').classList.remove('on')">地図にもどる</button></div>
+  <h3>このマップについて</h3>
+  <footer><p>家族のおでかけ用の地図です。台数・施設・営業時間は変わることがあるので、出かける前に公式ページで確かめてください。</p>
+  <p>出典：道の駅の位置と施設＝国土交通省「国土数値情報（道の駅データ）」2019年1月時点を加工／記事の記述・駐車台数・SA・PA・商業施設＝Wikipedia 日本語版（CC BY-SA 4.0）／敷地の図形と、記事に座標がないSA・PAの位置＝© OpenStreetMap contributors（ODbL）／地図＝国土地理院タイル。</p>
+  <p>データを作った日：${META.built}　道の駅 ${META.m}・SA ${META.s}・PA ${META.p}・商業施設 ${META.k}</p></footer>`);
+};
+function sync(){redraw();$("#more").setAttribute("aria-pressed",need.size>0||onlyRich||onlyDone||size.size>0);$("#more").click()}
+function tg(i){need.has(i)?need.delete(i):need.add(i);sync()}
+function tr(){onlyRich=!onlyRich;sync()}
+function ts(x){size.has(x)?size.delete(x):size.add(x);sync()}
+function td(){onlyDone=!onlyDone;sync()}
+
+/* 現在地 */
+$("#loc").onclick=()=>locate(true);
+function locate(move){
+  if(!navigator.geolocation){alert("この端末では現在地を使えません");return}
+  $("#loc").textContent="取得中…";
+  navigator.geolocation.getCurrentPosition(p=>{
+    me=L.latLng(p.coords.latitude,p.coords.longitude);
+    if(!meMark)meMark=L.marker(me,{icon:L.divIcon({className:"me",iconSize:[18,18]}),interactive:false,zIndexOffset:1000}).addTo(map); else meMark.setLatLng(me);
+    if(move===true)map.setView(me,Math.max(map.getZoom(),10)); $("#loc").textContent="現在地"; if(cur)open(cur);
+  },()=>{$("#loc").textContent="現在地";if(move!=="quiet")alert("現在地を取得できませんでした。スマホの設定で、このページに位置情報を許可してください。")},
+  {enableHighAccuracy:false,timeout:10000,maximumAge:60000});
+}
+locate("quiet");
+map.on("click",shut);
+redraw();
+</script>
+</body>
+</html>
