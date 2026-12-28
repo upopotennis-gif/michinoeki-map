@@ -49,6 +49,16 @@ h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
 .fab button{min-height:48px;padding:0 14px;border-radius:24px;border:1px solid #666;background:#fff;font-weight:700;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .leaflet-touch .leaflet-bar a,.leaflet-bar a{width:44px;height:44px;line-height:44px;font-size:22px}
 .leaflet-container .leaflet-control-attribution{font-size:14px}
+/* 絵のアイコン（2026-12-28 作り直し）。モールは規模で大きさが変わる */
+.ic{display:flex;align-items:center;justify-content:center;background:none;border:none}
+.g{display:inline-flex;flex:none;vertical-align:middle;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))}
+.g svg{width:100%;height:100%;display:block;overflow:visible}
+.ic.done::after{content:"✓";position:absolute;right:0;top:0;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--ink);
+  font-size:12px;font-weight:700;line-height:15px;text-align:center;color:var(--ink);box-sizing:border-box}
+.chip[aria-pressed="false"] .g{opacity:.35;filter:none}
+.item .g{margin-right:4px}
+.legend{display:flex;align-items:flex-end;gap:18px;margin:4px 0 8px}
+.legend div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px}
 .wrap{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
 
 /* 下から出る板 */
@@ -101,10 +111,10 @@ footer{font-size:14px;color:var(--sub);line-height:1.6}
     <input id="q" type="search" placeholder="駅名・市町村でさがす" autocomplete="off" aria-label="駅名・市町村でさがす">
   </div>
   <div class="chips">
-    <button class="chip" data-t="m" aria-pressed="true"><span class="mk m">駅</span>道の駅</button>
-    <button class="chip" data-t="s" aria-pressed="true" aria-label="サービスエリア"><span class="mk s">SA</span></button>
-    <button class="chip" data-t="p" aria-pressed="false" aria-label="パーキングエリア"><span class="mk p">PA</span></button>
-    <button class="chip" data-t="k" aria-pressed="true"><span class="mk k">大</span>モール</button>
+    <button class="chip" data-t="m" aria-pressed="true"><span class="mk" data-g="m"></span>道の駅</button>
+    <button class="chip" data-t="s" aria-pressed="true" aria-label="サービスエリア"><span class="mk" data-g="s"></span></button>
+    <button class="chip" data-t="p" aria-pressed="false" aria-label="パーキングエリア"><span class="mk" data-g="p"></span></button>
+    <button class="chip" data-t="k" aria-pressed="true"><span class="mk" data-g="k"></span>モール</button>
     <button class="chip plain" id="more" aria-pressed="false">しぼる</button>
   </div>
   <div id="count"></div>
@@ -122,12 +132,22 @@ footer{font-size:14px;color:var(--sub);line-height:1.6}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-<script src="data.js?v=4"></script>
+<script src="data.js?v=5"></script>
 <script>
 const FAC=["ATM","ベビーベッド","レストラン","軽食・喫茶","宿泊","温泉","キャンプ場","公園","展望台","美術館・博物館","ガソリンスタンド","EV充電","無線LAN","シャワー","体験施設","観光案内","身障者トイレ","ショップ"];
 const PICK=[5,2,11,4,6,8,14,1];           // しぼる で選べる施設
 const KIND={m:"道の駅",s:"サービスエリア",p:"パーキングエリア",k:"商業施設"}, MARK={m:"駅",s:"SA",p:"PA"};
 const SZ={L:"大",M:"中",S:"小"}, mark=d=>d.t=="k"?(SZ[d.sz]||"店"):MARK[d.t];
+/* アイコン：道の駅＝緑の丸に家、SA＝紺の丸にナイフとフォーク、PA＝紺の角丸にP、モール＝買い物袋（大きいモールほど大きい袋） */
+const SVG={
+ m:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2c6a4a" stroke="#fff" stroke-width="1.6"/><path d="M6.2 12.3 12 7l5.8 5.3M8 11.6V17h3v-3h2v3h3v-5.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ s:`<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#2d4f8e" stroke="#fff" stroke-width="1.6"/><path d="M8 6.5v3.6a1.6 1.6 0 0 0 3.2 0V6.5M9.6 11.7V17.5M15.6 17.5v-11c-1.7 1-2.3 3.4-2.3 6.3h2.3" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ p:`<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2d4f8e" stroke="#fff" stroke-width="1.6"/><path d="M9.3 17.5v-11h3.6a3.3 3.3 0 0 1 0 6.6H9.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ k:`<svg viewBox="0 0 24 24"><path d="M8.2 9.5V6.8a3.8 3.8 0 0 1 7.6 0v2.7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M3.8 8.6h16.4l-1.3 13H5.1z" fill="#222" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.2 11V6.8a3.8 3.8 0 0 1 7.6 0V11" fill="none" stroke="#222" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 11.2v1.2M15.8 11.2v1.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+ u:`<svg viewBox="0 0 24 24"><path d="M3.8 8.6h16.4l-1.3 13H5.1z" fill="#fff" stroke="#222" stroke-width="2" stroke-linejoin="round"/><path d="M8.2 11V6.8a3.8 3.8 0 0 1 7.6 0V11" fill="none" stroke="#222" stroke-width="1.9" stroke-linecap="round"/></svg>`};
+const PX={m:30,s:30,p:24}, MPX={L:44,M:33,S:24,U:22}, SZN={L:"大型",M:"中型",S:"小型"};
+const glyph=(d,small)=>{const px=d.t=="k"?MPX[d.sz||"U"]:PX[d.t], w=small?Math.max(18,Math.round(px*.7)):px;
+  return `<span class="g" style="width:${w}px;height:${w}px">${d.t=="k"&&!d.sz?SVG.u:SVG[d.t]}</span>`};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -143,7 +163,7 @@ const cluster=L.markerClusterGroup({maxClusterRadius:46,showCoverageOnHover:fals
   iconCreateFunction:c=>{const n=c.getChildCount(),s=n<100?44:52;return L.divIcon({html:n,className:"cl",iconSize:[s,s]})}});
 map.addLayer(cluster);
 
-const icon=d=>L.divIcon({html:mark(d),className:"mk "+d.t+(done.has(d.id)?" done":""),iconSize:[44,44]});
+const icon=d=>L.divIcon({html:glyph(d),className:"ic"+(done.has(d.id)?" done":""),iconSize:[44,44]});
 DATA.forEach(d=>{d.mk=L.marker([d.la,d.lo],{icon:icon(d),title:d.n,alt:KIND[d.t]+" "+d.n}).on("click",()=>open(d))});
 
 function pass(d){
@@ -204,9 +224,9 @@ function open(d){
 
   if(mall){
     h+=`<h3>規模</h3>`;
-    if(d.sz){h+=`<div class="nums"><div><b>${SZ[d.sz]}</b>${d.sze?"（"+d.sze+"）":""}</div>${d.szn?`<div>店舗面積 約<b>${d.szn.toLocaleString()}</b>㎡</div>`:""}${d.shops?`<div>店舗数 約<b>${d.shops}</b></div>`:""}</div>`;}
+    if(d.sz){h+=`<div class="nums"><div><b>${SZN[d.sz]}</b>${d.sze?"（"+d.sze+"）":""}</div>${d.szn?`<div>店舗面積 約<b>${d.szn.toLocaleString()}</b>㎡</div>`:""}${d.shops?`<div>店舗数 約<b>${d.shops}</b></div>`:""}</div>`;}
     else h+=`<p class="un">不明（記事に面積・店舗数がない）</p>`;
-    h+=`<p class="src">大＝店舗面積4万㎡以上／中＝1万〜4万㎡／小＝1万㎡未満。面積が分からない所は店舗数（150以上＝大、50以上＝中）か延べ床面積から推定。出典：Wikipedia</p>`;
+    h+=`<p class="src">大型＝店舗面積4万㎡以上／中型＝1万〜4万㎡／小型＝1万㎡未満。面積が分からない所は店舗数（150以上＝大型、50以上＝中型）か延べ床面積から推定。出典：Wikipedia</p>`;
     if(d.core)h+=`<p>中心の店：${esc(d.core)}</p>`;
   }
   h+=`<h3>駐車場</h3>`;
@@ -258,7 +278,7 @@ function go(id){const d=DATA.find(x=>x.id==id); if(!d)return; $("#panel").classL
 
 /* 一覧（近い順・検索） */
 function items(list){return list.map(d=>{const e=est(d);return `<button class="item" onclick="go('${d.id}')">
-  <span class="kind ${d.t}">${mark(d)}</span> <span class="nm">${esc(d.n)}</span>${done.has(d.id)?" ✓":""}<br>
+  ${glyph(d,true)}<span class="nm">${esc(d.n)}</span>${done.has(d.id)?" ✓":""}<br>
   <span class="sb">${esc([d.pf,d.c].filter(Boolean).join(" "))}　約${km(e.road)}km・${(d.t=="m"||d.t=="k")?"一般道 "+hm(e.ippan)+(e.kosoku?"／高速 "+hm(e.kosoku):""):"高速 "+hm(e.kosoku??e.ippan)}</span></button>`}).join("")}
 function panel(title,body){const p=$("#panel");p.innerHTML=`<button class="close" onclick="document.querySelector('#panel').classList.remove('on')">閉じる</button><h2>${title}</h2>${body}`;p.classList.add("on");p.scrollTop=0;shut()}
 $("#near").onclick=()=>{
@@ -276,8 +296,9 @@ $("#more").onclick=()=>{
   const b=(on,label,js)=>`<button class="chip plain" aria-pressed="${on}" onclick="${js}">${label}</button>`;
   panel("しぼる",`<h3>施設がある道の駅だけ</h3><div class="opt">${PICK.map(i=>b(need.has(i),FAC[i],`tg(${i})`)).join("")}</div>
   <p class="note">施設の有無は2019年1月時点の国のデータです。SA・PA・モールと新しい道の駅は、施設を選ぶと出なくなります。</p>
-  <h3>モールの規模</h3><div class="opt">${[["L","大"],["M","中"],["S","小"],["U","不明"]].map(x=>b(size.has(x[0]),x[1],`ts('${x[0]}')`)).join("")}</div>
-  <p class="note">選ばなければ全部出ます。大＝店舗面積4万㎡以上、中＝1万〜4万㎡、小＝1万㎡未満。</p>
+  <h3>モールの規模</h3><div class="opt">${[["L","大型"],["M","中型"],["S","小型"],["U","不明"]].map(x=>b(size.has(x[0]),x[1],`ts('${x[0]}')`)).join("")}</div>
+  <div class="legend"><div>${glyph({t:"k",sz:"L"})}大型</div><div>${glyph({t:"k",sz:"M"})}中型</div><div>${glyph({t:"k",sz:"S"})}小型</div><div>${glyph({t:"k"})}不明</div></div>
+  <p class="note">地図では、大きいモールほど袋の印が大きくなります。選ばなければ全部出ます。大型＝店舗面積4万㎡以上、中型＝1万〜4万㎡、小型＝1万㎡未満。</p>
   <h3>そのほか</h3><div class="opt">${b(onlyRich,"名産・豆知識を調べた駅だけ","tr()")}${b(onlyDone,"行った駅だけ","td()")}</div>
   <div class="btns"><button class="btn pri" onclick="document.querySelector('#panel').classList.remove('on')">地図にもどる</button></div>
   <h3>このマップについて</h3>
@@ -305,6 +326,7 @@ function locate(move){
 }
 locate("quiet");
 map.on("click",shut);
+document.querySelectorAll(".mk[data-g]").forEach(e=>{e.outerHTML=glyph({t:e.dataset.g,sz:"S"})});
 redraw();
 </script>
 </body>
