@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>道の駅・SA・モールマップ</title>
+<title>道の駅・海の駅・SA・モールマップ</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <style>
@@ -26,7 +26,7 @@ header{padding:8px 12px 10px;border-bottom:1px solid var(--line);background:var(
 .top{display:flex;align-items:center;gap:8px}
 h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
 #q{flex:1;min-width:0;height:44px;padding:0 12px;border:1px solid #888;border-radius:6px;font-size:16px;background:#fff}
-.chips{display:flex;gap:5px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .chip{white-space:nowrap;justify-content:center;flex:1 1 auto;min-height:44px;padding:0 6px;border:1px solid #888;border-radius:6px;background:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;gap:4px}
 .chip .mk{width:28px;height:24px;flex:none;font-size:14px;border:none;box-shadow:none}
 .chip[aria-pressed="false"]{color:#555;font-weight:400;border-style:dashed}
@@ -70,6 +70,8 @@ h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
 .kind{display:inline-block;font-size:14px;font-weight:700;color:#fff;background:var(--main);padding:1px 8px;border-radius:4px}
 .kind.s,.kind.p{background:var(--acc)}
 .kind.k{background:var(--ink)}
+.kind.u{background:var(--acc)}
+.sheet.uu h3{color:var(--acc)}
 .sheet.kk h3{color:var(--ink)}
 h2{font-size:22px;line-height:1.35;margin:6px 0 2px;font-weight:700}
 .where{font-size:15px;color:var(--sub);margin:0 0 12px}
@@ -112,8 +114,10 @@ footer{font-size:14px;color:var(--sub);line-height:1.6}
   </div>
   <div class="chips">
     <button class="chip" data-t="m" aria-pressed="true"><span class="mk" data-g="m"></span>道の駅</button>
-    <button class="chip" data-t="s" aria-pressed="true" aria-label="サービスエリア"><span class="mk" data-g="s"></span></button>
-    <button class="chip" data-t="p" aria-pressed="false" aria-label="パーキングエリア"><span class="mk" data-g="p"></span></button>
+    <button class="chip" data-t="u" aria-pressed="true"><span class="mk" data-g="u"></span>海の駅</button>
+    <button class="chip" data-t="c" aria-pressed="true"><span class="mk" data-g="c"></span>直売所</button>
+    <button class="chip" data-t="s" aria-pressed="true" aria-label="サービスエリア"><span class="mk" data-g="s"></span>SA</button>
+    <button class="chip" data-t="p" aria-pressed="false" aria-label="パーキングエリア"><span class="mk" data-g="p"></span>PA</button>
     <button class="chip" data-t="k" aria-pressed="true"><span class="mk" data-g="k"></span>モール</button>
     <button class="chip plain" id="more" aria-pressed="false">しぼる</button>
   </div>
@@ -132,11 +136,11 @@ footer{font-size:14px;color:var(--sub);line-height:1.6}
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-<script src="data.js?v=5"></script>
+<script src="data.js?v=6"></script>
 <script>
 const FAC=["ATM","ベビーベッド","レストラン","軽食・喫茶","宿泊","温泉","キャンプ場","公園","展望台","美術館・博物館","ガソリンスタンド","EV充電","無線LAN","シャワー","体験施設","観光案内","身障者トイレ","ショップ"];
 const PICK=[5,2,11,4,6,8,14,1];           // しぼる で選べる施設
-const KIND={m:"道の駅",s:"サービスエリア",p:"パーキングエリア",k:"商業施設"}, MARK={m:"駅",s:"SA",p:"PA"};
+const KIND={m:"道の駅",s:"サービスエリア",p:"パーキングエリア",k:"商業施設",u:"海の駅",c:"直売所"}, MARK={m:"駅",s:"SA",p:"PA"};
 const SZ={L:"大",M:"中",S:"小"}, mark=d=>d.t=="k"?(SZ[d.sz]||"店"):MARK[d.t];
 /* アイコン：道の駅＝緑の丸に家、SA＝紺の丸にナイフとフォーク、PA＝紺の角丸にP、モール＝買い物袋（大きいモールほど大きい袋） */
 const SVG={
@@ -145,14 +149,17 @@ const SVG={
  p:`<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2d4f8e" stroke="#fff" stroke-width="1.6"/><path d="M9.3 17.5v-11h3.6a3.3 3.3 0 0 1 0 6.6H9.3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
  k:`<svg viewBox="0 0 24 24"><path d="M8.2 9.5V6.8a3.8 3.8 0 0 1 7.6 0v2.7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M3.8 8.6h16.4l-1.3 13H5.1z" fill="#222" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.2 11V6.8a3.8 3.8 0 0 1 7.6 0V11" fill="none" stroke="#222" stroke-width="1.9" stroke-linecap="round"/><path d="M8.2 11.2v1.2M15.8 11.2v1.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`,
  u:`<svg viewBox="0 0 24 24"><path d="M3.8 8.6h16.4l-1.3 13H5.1z" fill="#fff" stroke="#222" stroke-width="2" stroke-linejoin="round"/><path d="M8.2 11V6.8a3.8 3.8 0 0 1 7.6 0V11" fill="none" stroke="#222" stroke-width="1.9" stroke-linecap="round"/></svg>`};
-const PX={m:30,s:30,p:24}, MPX={L:44,M:33,S:24,U:22}, SZN={L:"大型",M:"中型",S:"小型"};
+SVG.um=`<svg viewBox="0 0 24 24"><path d="M12 1.2 22.8 12 12 22.8 1.2 12z" fill="#2d4f8e" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="7.4" r="1.4" fill="none" stroke="#fff" stroke-width="1.4"/><path d="M12 8.8V17M9.9 11h4.2M7.9 13.4a4.1 4.1 0 0 0 8.2 0" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+SVG.ua=`<svg viewBox="0 0 24 24"><path d="M12 1.6 22.4 12 12 22.4 1.6 12z" fill="#fff" stroke="#2d4f8e" stroke-width="2" stroke-linejoin="round" stroke-dasharray="3 2"/><circle cx="12" cy="7.4" r="1.4" fill="none" stroke="#2d4f8e" stroke-width="1.4"/><path d="M12 8.8V17M9.9 11h4.2M7.9 13.4a4.1 4.1 0 0 0 8.2 0" fill="none" stroke="#2d4f8e" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+SVG.c=`<svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5" fill="#2c6a4a" stroke="#fff" stroke-width="1.6"/><path d="M12 18.2v-6.4M12 11.8c0-3.2 2-5.2 5.6-5.2 0 3.6-2 5.2-5.6 5.2zM12 14c0-2.2-1.7-3.7-4.9-3.7 0 2.6 1.8 3.7 4.9 3.7z" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const PX={m:30,s:30,p:24,u:30,c:22}, MPX={L:44,M:33,S:24,U:22}, SZN={L:"大型",M:"中型",S:"小型"};
 const glyph=(d,small)=>{const px=d.t=="k"?MPX[d.sz||"U"]:PX[d.t], w=small?Math.max(18,Math.round(px*.7)):px;
-  return `<span class="g" style="width:${w}px;height:${w}px">${d.t=="k"&&!d.sz?SVG.u:SVG[d.t]}</span>`};
+  return `<span class="g" style="width:${w}px;height:${w}px">${d.t=="k"&&!d.sz?SVG.u:d.t=="u"?(d.ap?SVG.ua:SVG.um):SVG[d.t]}</span>`};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
-let show={m:true,s:true,p:false,k:true}, need=new Set(), onlyRich=false, onlyDone=false, size=new Set();
+let show={m:true,s:true,p:false,k:true,u:true,c:true}, need=new Set(), onlyRich=false, onlyDone=false, size=new Set();
 let done=new Set(store.get("mm_done",[])), me=null, meMark=null, cur=null;
 
 const map=L.map("map",{zoomControl:false,attributionControl:true}).setView([35.6,139.3],8);
@@ -177,8 +184,7 @@ function pass(d){
 function redraw(){
   const list=DATA.filter(pass);
   cluster.clearLayers(); cluster.addLayers(list.map(d=>d.mk));
-  const c={m:0,s:0,p:0,k:0}; list.forEach(d=>c[d.t]++);
-  const parts=[]; if(show.m)parts.push("道の駅 "+c.m); if(show.s)parts.push("SA "+c.s); if(show.p)parts.push("PA "+c.p); if(show.k)parts.push("モール "+c.k);
+  const parts=[list.length?"表示中 "+list.length.toLocaleString()+"件":""].filter(Boolean);
   $("#count").textContent=(parts.join("・")||"表示なし")+(done.size?"・行った "+done.size:"");
 }
 document.querySelectorAll(".chip[data-t]").forEach(b=>b.onclick=()=>{
@@ -199,7 +205,7 @@ const hm=m=>{m=Math.max(1,Math.round(m/5)*5);if(m<10)return "10分以内";const 
 const km=k=>k<10?k.toFixed(1):Math.round(k);
 
 function open(d){
-  cur=d; const e=est(d), el=$("#detail"), sp=d.t=="s"||d.t=="p", mall=d.t=="k";
+  cur=d; const e=est(d), el=$("#detail"), sp=d.t=="s"||d.t=="p", mall=d.t=="k", umi=d.t=="u", cho=d.t=="c";
   let h=`<button class="close" onclick="shut()">閉じる</button>
   <span class="kind ${d.t}">${mall?esc(d.kd||KIND.k):KIND[d.t]}</span>
   <h2>${esc(d.n)}</h2>
@@ -229,18 +235,32 @@ function open(d){
     h+=`<p class="src">大型＝店舗面積4万㎡以上／中型＝1万〜4万㎡／小型＝1万㎡未満。面積が分からない所は店舗数（150以上＝大型、50以上＝中型）か延べ床面積から推定。出典：Wikipedia</p>`;
     if(d.core)h+=`<p>中心の店：${esc(d.core)}</p>`;
   }
-  h+=`<h3>駐車場</h3>`;
+  if(umi){
+    h+=`<h3>どんな所？</h3>`;
+    h+=d.reg?`<p>国土交通省に登録された「海の駅」です。船で立ち寄れる係留施設（マリーナなど）で、売店や食事処があるかは施設によります。</p>`
+            :`<p>登録された海の駅ではなく、「海の駅」を名乗る施設（物産館・市場など）です。</p>`;
+    if(d.fac)h+=`<p>施設：${esc(d.fac)}</p>`;
+    if(d.ek)h+=`<p>道の駅にも登録されています（近くの場合を含む）。</p>`;
+    if(d.nt)h+=`<p>${esc(d.nt)}</p>`;
+    if(d.ap)h+=`<p><b>印（白い点線のひし形）の位置は市町村の目安です。</b>正確な場所は下の「Googleマップでさがす」で確かめてください。</p>`;
+    h+=`<p class="src">出典：${d.reg?"Wikipedia「海の駅一覧」（CC BY-SA 4.0）。登録が取り消されていることがあるので、公式サイトで確かめてください":"OpenStreetMap"}</p>`;
+  }
+  if(cho){
+    h+=`<h3>どんな所？</h3><p>農産物などの直売所です。売っている物・営業日は、出かける前に確かめてください。</p>
+    <p class="src">出典：OpenStreetMap。地図に登録されている直売所だけで、全国の直売所の一部です</p>`;
+  }
+  if(!umi&&!cho)h+=`<h3>駐車場</h3>`;
   if(d.pk){const p=d.pk, x=[];
     if(p.s!=null)x.push(`<div>${mall?"":sp?"小型":"普通車"}<b>${p.s.toLocaleString()}</b>台</div>`);
     if(p.l!=null)x.push(`<div>大型<b>${p.l}</b>台</div>`);
     if(p.h!=null)x.push(`<div>身障者用<b>${p.h}</b>台</div>`);
     h+=`<div class="nums">${x.join("")}</div><p class="src">${p.note?esc(p.note)+"　":""}出典：${p.src=="o"?"OpenStreetMap":"Wikipedia"}</p>`;
-  }else h+=`<p class="un">台数は未調査（公式ページで確認）</p>`;
+  }else if(!umi&&!cho)h+=`<p class="un">台数は未調査（公式ページで確認）</p>`;
 
-  h+=`<h3>${mall?"敷地の広さ":"広さ"}</h3>`;
+  if(!umi&&!cho)h+=`<h3>${mall?"敷地の広さ":"広さ"}</h3>`;
   if(d.ar){const a=d.ar; h+=`<div class="nums"><div>約<b>${a>=10000?(a/10000).toFixed(1):Math.round(a/100)*100}</b>${a>=10000?"ヘクタール":"㎡"}</div><div>テニスコート約<b>${Math.max(1,Math.round(a/261))}</b>面分</div></div>
     <p class="src">${d.arw?"出典：Wikipediaに書かれた敷地面積":"地図（OpenStreetMap）に描かれた敷地の図形から計算した目安。公式の面積ではありません"}</p>`;}
-  else h+=`<p class="un">${mall?"不明（記事に敷地面積がない）":"未調査（地図に敷地の図形がない）"}</p>`;
+  else if(!umi&&!cho)h+=`<p class="un">${mall?"不明（記事に敷地面積がない）":"未調査（地図に敷地の図形がない）"}</p>`;
 
   if(d.k){
     if(d.k.meisan&&d.k.meisan.length)h+=`<h3>名産・主な販売品</h3><ul class="txt">${d.k.meisan.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -256,15 +276,16 @@ function open(d){
     if(d.h)h+=`<p>開いている時間：${esc(d.h)}</p>`;
     h+=`<p class="src">出典：Wikipedia「${esc(d.w)}」（CC BY-SA 4.0）の記述を短くしたもの。変わっていることがあります</p>`;
   }
-  if(!mall&&!d.k&&!d.d&&!(d.ms&&d.ms.length))h+=`<h3>名産・豆知識</h3><p class="un">未調査</p>`;
+  if(d.t=="m"&&!d.k&&!d.d&&!(d.ms&&d.ms.length))h+=`<h3>名産・豆知識</h3><p class="un">未調査</p>`;
 
   if(d.f){h+=`<h3>施設</h3><ul class="fac">${d.f.map(i=>`<li>${FAC[i]}</li>`).join("")}</ul><p class="src">国土数値情報（2019年1月時点）</p>`;}
 
   const links=[];
   if(d.u)links.push(`<a class="btn" target="_blank" rel="noopener" href="${esc(d.u)}">${mall?"公式サイト":"公式の案内ページ"}</a>`);
+  if(umi||cho)links.push(`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((d.fac?d.fac.split(/[\/／]/)[0]+" ":"")+d.n)}">Googleマップでさがす</a>`);
   if(d.w)links.push(`<a class="btn" target="_blank" rel="noopener" href="https://ja.wikipedia.org/wiki/${encodeURIComponent(d.w)}">Wikipedia</a>`);
   if(links.length)h+=`<h3>くわしく見る</h3><div class="btns">${links.join("")}</div>`;
-  el.className="sheet on"+(sp?" sp":mall?" kk":""); el.innerHTML=h; el.scrollTop=0; $("#panel").classList.remove("on");
+  el.className="sheet on"+(sp||umi?" sp":mall?" kk":""); el.innerHTML=h; el.scrollTop=0; $("#panel").classList.remove("on");
 }
 function shut(){ $("#detail").classList.remove("on"); cur=null }
 function toggleDone(){
@@ -279,7 +300,7 @@ function go(id){const d=DATA.find(x=>x.id==id); if(!d)return; $("#panel").classL
 /* 一覧（近い順・検索） */
 function items(list){return list.map(d=>{const e=est(d);return `<button class="item" onclick="go('${d.id}')">
   ${glyph(d,true)}<span class="nm">${esc(d.n)}</span>${done.has(d.id)?" ✓":""}<br>
-  <span class="sb">${esc([d.pf,d.c].filter(Boolean).join(" "))}　約${km(e.road)}km・${(d.t=="m"||d.t=="k")?"一般道 "+hm(e.ippan)+(e.kosoku?"／高速 "+hm(e.kosoku):""):"高速 "+hm(e.kosoku??e.ippan)}</span></button>`}).join("")}
+  <span class="sb">${esc([d.pf,d.c].filter(Boolean).join(" "))}　約${km(e.road)}km・${!(d.t=="s"||d.t=="p")?"一般道 "+hm(e.ippan)+(e.kosoku?"／高速 "+hm(e.kosoku):""):"高速 "+hm(e.kosoku??e.ippan)}</span></button>`}).join("")}
 function panel(title,body){const p=$("#panel");p.innerHTML=`<button class="close" onclick="document.querySelector('#panel').classList.remove('on')">閉じる</button><h2>${title}</h2>${body}`;p.classList.add("on");p.scrollTop=0;shut()}
 $("#near").onclick=()=>{
   const list=DATA.filter(pass).map(d=>[est(d).st,d]).sort((a,b)=>a[0]-b[0]).slice(0,40).map(x=>x[1]);
@@ -295,7 +316,7 @@ let qt; $("#q").oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{
 $("#more").onclick=()=>{
   const b=(on,label,js)=>`<button class="chip plain" aria-pressed="${on}" onclick="${js}">${label}</button>`;
   panel("しぼる",`<h3>施設がある道の駅だけ</h3><div class="opt">${PICK.map(i=>b(need.has(i),FAC[i],`tg(${i})`)).join("")}</div>
-  <p class="note">施設の有無は2019年1月時点の国のデータです。SA・PA・モールと新しい道の駅は、施設を選ぶと出なくなります。</p>
+  <p class="note">施設の有無は2019年1月時点の国のデータです。SA・PA・モール・海の駅・直売所と新しい道の駅は、施設を選ぶと出なくなります。</p>
   <h3>モールの規模</h3><div class="opt">${[["L","大型"],["M","中型"],["S","小型"],["U","不明"]].map(x=>b(size.has(x[0]),x[1],`ts('${x[0]}')`)).join("")}</div>
   <div class="legend"><div>${glyph({t:"k",sz:"L"})}大型</div><div>${glyph({t:"k",sz:"M"})}中型</div><div>${glyph({t:"k",sz:"S"})}小型</div><div>${glyph({t:"k"})}不明</div></div>
   <p class="note">地図では、大きいモールほど袋の印が大きくなります。選ばなければ全部出ます。大型＝店舗面積4万㎡以上、中型＝1万〜4万㎡、小型＝1万㎡未満。</p>
@@ -303,8 +324,8 @@ $("#more").onclick=()=>{
   <div class="btns"><button class="btn pri" onclick="document.querySelector('#panel').classList.remove('on')">地図にもどる</button></div>
   <h3>このマップについて</h3>
   <footer><p>家族のおでかけ用の地図です。台数・施設・営業時間は変わることがあるので、出かける前に公式ページで確かめてください。</p>
-  <p>出典：道の駅の位置と施設＝国土交通省「国土数値情報（道の駅データ）」2019年1月時点を加工／記事の記述・駐車台数・SA・PA・商業施設＝Wikipedia 日本語版（CC BY-SA 4.0）／敷地の図形と、記事に座標がないSA・PAの位置＝© OpenStreetMap contributors（ODbL）／地図＝国土地理院タイル。</p>
-  <p>データを作った日：${META.built}　道の駅 ${META.m}・SA ${META.s}・PA ${META.p}・商業施設 ${META.k}</p></footer>`);
+  <p>出典：道の駅の位置と施設＝国土交通省「国土数値情報（道の駅データ）」2019年1月時点を加工／記事の記述・駐車台数・SA・PA・商業施設＝Wikipedia 日本語版（CC BY-SA 4.0）／敷地の図形と、記事に座標がないSA・PAの位置＝© OpenStreetMap contributors（ODbL）／海の駅＝Wikipedia「海の駅一覧」と OpenStreetMap／直売所＝OpenStreetMap（地図に登録されたものだけ）／地図＝国土地理院タイル。</p>
+  <p>データを作った日：${META.built}　道の駅 ${META.m}・海の駅 ${META.u}・直売所 ${META.c}・SA ${META.s}・PA ${META.p}・商業施設 ${META.k}</p></footer>`);
 };
 function sync(){redraw();$("#more").setAttribute("aria-pressed",need.size>0||onlyRich||onlyDone||size.size>0);$("#more").click()}
 function tg(i){need.has(i)?need.delete(i):need.add(i);sync()}
