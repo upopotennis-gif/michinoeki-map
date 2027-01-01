@@ -66,6 +66,20 @@ h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
   max-height:72%;overflow-y:auto;padding:14px 16px 28px;display:none;-webkit-overflow-scrolling:touch}
 .sheet.on{display:block}
 .sheet.full{max-height:100%;height:100%;border-top:none}
+/* 詳細：タップで名前だけの帯（peek）→ 上にスワイプ・タップで全画面（full）。2027-01-01 本人の指定 */
+#detail{padding:0;max-height:none;overflow:hidden;flex-direction:column;border-radius:14px 14px 0 0;transition:height .22s ease}
+#detail.on{display:flex}
+#detail.full{border-radius:0}
+#detail.drag{transition:none}
+.grab{flex:none;padding:6px 16px 12px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.grab .bar{width:48px;height:5px;border-radius:3px;background:#777;margin:2px auto 6px}
+.grab .top{display:flex;align-items:flex-start;gap:6px}
+.grab .tx{flex:1;min-width:0}
+.grab h2{font-size:20px;margin:4px 0 0}
+.grab .where{margin:2px 0 0}
+.grab button{flex:none;min-width:44px;min-height:44px;border:1px solid #888;border-radius:6px;background:#fff;font-size:15px;font-weight:700;padding:0 10px;color:var(--ink)}
+#detail .body{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 28px;-webkit-overflow-scrolling:touch;border-top:1px solid var(--line)}
+.fab{transition:bottom .22s ease}
 .close{float:right;min-width:44px;min-height:44px;margin:-6px -8px 0 8px;border:1px solid #888;border-radius:6px;background:#fff;font-size:15px;padding:0 10px}
 .kind{display:inline-block;font-size:14px;font-weight:700;color:#fff;background:var(--main);padding:1px 8px;border-radius:4px}
 .kind.s,.kind.p{background:var(--acc)}
@@ -204,13 +218,16 @@ function est(d){
 const hm=m=>{m=Math.max(1,Math.round(m/5)*5);if(m<10)return "10分以内";const h=Math.floor(m/60),r=m%60;return h?`${h}時間${r?r+"分":""}`:`${r}分`};
 const km=k=>k<10?k.toFixed(1):Math.round(k);
 
-function open(d){
+function open(d,keep){
   cur=d; const e=est(d), el=$("#detail"), sp=d.t=="s"||d.t=="p", mall=d.t=="k", umi=d.t=="u", cho=d.t=="c";
-  let h=`<button class="close" onclick="shut()">閉じる</button>
-  <span class="kind ${d.t}">${mall?esc(d.kd||KIND.k):KIND[d.t]}</span>
+  const brief=me?`約${km(e.road)}km・${sp?"高速 "+hm(e.kosoku??e.ippan):"一般道 "+hm(e.ippan)}`:"";
+  const head=`<div class="grab" id="grab"><div class="bar"></div><div class="top"><div class="tx">
+  <span class="kind ${d.t}">${mall?esc(d.kd||KIND.k):KIND[d.t]}</span>${done.has(d.id)?" ✓":""}
   <h2>${esc(d.n)}</h2>
-  <p class="where">${esc([d.pf,d.c].filter(Boolean).join(" "))}${d.r?"　"+esc(d.r):""}</p>
-  <div class="time">`;
+  <p class="where">${esc([d.pf,d.c].filter(Boolean).join(" "))}${brief?"　"+brief:""}</p></div>
+  <button id="tgl" onclick="setSheet(!isFull())"></button><button aria-label="閉じる" onclick="shut()">✕</button></div></div>`;
+  let h=`${d.r?`<p class="where" style="margin-top:10px">${esc(d.r)}</p>`:""}
+  <div class="time" style="margin-top:10px">`;
   if(!me){ h+=`<p>現在地が分かると、ここに距離と時間の目安が出ます。</p><div class="btns" style="margin:0"><button class="btn" onclick="locate()">現在地を使う</button></div></div>`; }
   else{
   h+=`<div class="row"><span>現在地から　道のり 約<b>${km(e.road)}</b>km</span></div>`;
@@ -226,6 +243,7 @@ function open(d){
   <div class="btns">
     <a class="btn pri" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.la},${d.lo}&travelmode=driving">Googleマップで経路</a>
     <button class="btn" id="doneBtn" aria-pressed="${done.has(d.id)}" onclick="toggleDone()">${done.has(d.id)?"行った ✓":"行ったらここを押す"}</button>
+    ${!sp&&(d.pf=="神奈川県"||d.pf=="東京都")?`<a class="btn" target="_blank" rel="noopener" href="https://upopotennis-gif.github.io/parking-sagashi/?n=${encodeURIComponent((d.t=="m"?"道の駅 ":"")+d.n)}&la=${d.la}&lo=${d.lo}&k=${encodeURIComponent(KIND[d.t]||"")}&a=${encodeURIComponent(d.c||"")}">近くの安い駐車場をさがす</a>`:""}
   </div>`;
 
   if(mall){
@@ -285,13 +303,37 @@ function open(d){
   if(umi||cho)links.push(`<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((d.fac?d.fac.split(/[\/／]/)[0]+" ":"")+d.n)}">Googleマップでさがす</a>`);
   if(d.w)links.push(`<a class="btn" target="_blank" rel="noopener" href="https://ja.wikipedia.org/wiki/${encodeURIComponent(d.w)}">Wikipedia</a>`);
   if(links.length)h+=`<h3>くわしく見る</h3><div class="btns">${links.join("")}</div>`;
-  el.className="sheet on"+(sp||umi?" sp":mall?" kk":""); el.innerHTML=h; el.scrollTop=0; $("#panel").classList.remove("on");
+  const full=!!(keep&&isFull());
+  el.className="sheet on"+(sp||umi?" sp":mall?" kk":""); el.innerHTML=head+`<div class="body" id="dbody">${h}</div>`; $("#panel").classList.remove("on");
+  el.classList.add("drag"); setSheet(full); el.offsetHeight; el.classList.remove("drag"); bindGrab();
 }
-function shut(){ $("#detail").classList.remove("on"); cur=null }
+/* 帯（peek）と全画面（full）の切り替え */
+const isFull=()=>$("#detail").classList.contains("full");
+function setSheet(full){
+  const el=$("#detail"), w=document.querySelector(".wrap"), g=$("#grab"); if(!g)return;
+  el.classList.toggle("full",full);
+  el.style.height=(full?w.clientHeight:g.offsetHeight)+"px";
+  $("#dbody").inert=!full; if(!full)$("#dbody").scrollTop=0;
+  $("#tgl").textContent=full?"地図へ ▼":"くわしく ▲";
+  document.querySelector(".fab").style.bottom=(full?24:g.offsetHeight+12)+"px";
+}
+function bindGrab(){
+  const el=$("#detail"), g=$("#grab"), w=document.querySelector(".wrap"); let y0=null,h0=0,dy=0;
+  g.onpointerdown=e=>{ if(e.target.closest("button"))return; y0=e.clientY; h0=el.offsetHeight; dy=0; g.setPointerCapture(e.pointerId); el.classList.add("drag") };
+  g.onpointermove=e=>{ if(y0===null)return; dy=e.clientY-y0; el.style.height=Math.max(40,Math.min(w.clientHeight,h0-dy))+"px" };
+  const end=()=>{ if(y0===null)return; y0=null; el.classList.remove("drag");
+    if(dy<-40)setSheet(true);                      // 上へ → 全画面
+    else if(dy>40){ isFull()?setSheet(false):shut() }   // 下へ → 帯にもどす／帯なら閉じる
+    else if(Math.abs(dy)<8)setSheet(!isFull());    // 軽くタップ → 切り替え
+    else setSheet(isFull()) };
+  g.onpointerup=end; g.onpointercancel=end;
+}
+addEventListener("resize",()=>{ if(cur)setSheet(isFull()) });
+function shut(){ $("#detail").classList.remove("on","full"); document.querySelector(".fab").style.bottom=""; cur=null }
 function toggleDone(){
   const d=cur; if(!d)return;
   done.has(d.id)?done.delete(d.id):done.add(d.id); store.set("mm_done",[...done]);
-  d.mk.setIcon(icon(d)); open(d); redraw();
+  d.mk.setIcon(icon(d)); open(d,true); redraw();
 }
 function go(id){const d=DATA.find(x=>x.id==id); if(!d)return; $("#panel").classList.remove("on");
   if(!show[d.t]){show[d.t]=true;document.querySelector(`.chip[data-t=${d.t}]`).setAttribute("aria-pressed",true);redraw()}
@@ -341,7 +383,7 @@ function locate(move){
   navigator.geolocation.getCurrentPosition(p=>{
     me=L.latLng(p.coords.latitude,p.coords.longitude);
     if(!meMark)meMark=L.marker(me,{icon:L.divIcon({className:"me",iconSize:[18,18]}),interactive:false,zIndexOffset:1000}).addTo(map); else meMark.setLatLng(me);
-    if(move===true)map.setView(me,Math.max(map.getZoom(),10)); $("#loc").textContent="現在地"; if(cur)open(cur);
+    if(move===true)map.setView(me,Math.max(map.getZoom(),10)); $("#loc").textContent="現在地"; if(cur)open(cur,true);
   },()=>{$("#loc").textContent="現在地";if(move!=="quiet")alert("現在地を取得できませんでした。スマホの設定で、このページに位置情報を許可してください。")},
   {enableHighAccuracy:false,timeout:10000,maximumAge:60000});
 }
